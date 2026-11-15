@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+beauty.db
+
+*.tmp
+*.log
+.DS_Store
