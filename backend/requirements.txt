@@ -6,3 +6,6 @@ line-bot-sdk
 pymongo
 python-dotenv
 cloudinary
+
+numpy
+opencv-python-headless

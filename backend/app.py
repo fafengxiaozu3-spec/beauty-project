@@ -1,4 +1,7 @@
+from flask import Flask, request, jsonify
 import os
+import tempfile
+from Color.main import analyze_color
 import re
 from collections import defaultdict
 from datetime import datetime
@@ -959,6 +962,63 @@ def delete_shopping_item_api(item_id):
         "message": "刪除成功"
     })
 
+@app.route("/api/analyze-color", methods=["POST"])
+def api_analyze_color():
+    temp_path = None
+
+    try:
+        if "image" not in request.files:
+            return jsonify({
+                "success": False,
+                "error": "缺少 image 圖片"
+            }), 400
+
+        image = request.files["image"]
+
+        category = request.form.get("category", "").strip().lower()
+
+        if category not in ["lipstick", "blush"]:
+            return jsonify({
+                "success": False,
+                "error": "category 目前只支援 lipstick 或 blush"
+            }), 400
+
+        if image.filename == "":
+            return jsonify({
+                "success": False,
+                "error": "未選擇圖片"
+            }), 400
+
+        suffix = os.path.splitext(image.filename)[1]
+
+        if not suffix:
+            suffix = ".jpg"
+
+        with tempfile.NamedTemporaryFile(
+            delete=False,
+            suffix=suffix
+        ) as temp_file:
+            image.save(temp_file.name)
+            temp_path = temp_file.name
+
+        result = analyze_color(
+            temp_path,
+            category
+        )
+
+        return jsonify(result), 200
+
+    except Exception as e:
+        app.logger.exception("Color analysis failed")
+
+        return jsonify({
+            "success": False,
+            "error": str(e)
+        }), 500
+
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
 
 if __name__ == "__main__":
     init_db()
