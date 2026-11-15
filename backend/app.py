@@ -967,6 +967,10 @@ def api_analyze_color():
     temp_path = None
 
     try:
+        # ====================================================
+        # 1. 檢查圖片
+        # ====================================================
+
         if "image" not in request.files:
             return jsonify({
                 "success": False,
@@ -975,21 +979,106 @@ def api_analyze_color():
 
         image = request.files["image"]
 
-        category = request.form.get("category", "").strip().lower()
-
-        if category not in ["lipstick", "blush"]:
-            return jsonify({
-                "success": False,
-                "error": "category 目前只支援 lipstick 或 blush"
-            }), 400
-
         if image.filename == "":
             return jsonify({
                 "success": False,
                 "error": "未選擇圖片"
             }), 400
 
-        suffix = os.path.splitext(image.filename)[1]
+        # ====================================================
+        # 2. 取得 category
+        # ====================================================
+
+        category = request.form.get(
+            "category",
+            ""
+        ).strip().lower()
+
+        if category not in [
+            "lipstick",
+            "blush"
+        ]:
+            return jsonify({
+                "success": False,
+                "error": "category 目前只支援 lipstick 或 blush"
+            }), 400
+
+        # ====================================================
+        # 3. 取得目前使用者 user_id
+        # ====================================================
+
+        user_id = request.form.get(
+            "user_id",
+            ""
+        ).strip()
+
+        if not user_id:
+            return jsonify({
+                "success": False,
+                "error": "缺少 user_id"
+            }), 400
+
+        # ====================================================
+        # 4. 查詢該使用者自己的產品
+        # ====================================================
+
+        products = list(
+            products_collection.find({
+                "user_id": user_id,
+                "color_hex": {
+                    "$nin": [
+                        None,
+                        ""
+                    ]
+                }
+            })
+        )
+
+        # ====================================================
+        # 5. 整理成 Color 模組需要的格式
+        # ====================================================
+
+        product_data = []
+
+        for product in products:
+
+            product_data.append({
+                "product_id": str(
+                    product["_id"]
+                ),
+                "brand": product.get(
+                    "brand",
+                    ""
+                ),
+                "product_name": product.get(
+                    "product_name",
+                    ""
+                ),
+                "shade": product.get(
+                    "shade",
+                    ""
+                ),
+                "image_url": product.get(
+                    "image_url",
+                    ""
+                ),
+                "category": product.get(
+                    "category",
+                    ""
+                ),
+                "color_hex": product.get(
+                    "color_hex",
+                    ""
+                )
+            })
+
+        # ====================================================
+        # 6. 暫存圖片
+        # ====================================================
+
+        suffix = os.path.splitext(
+            image.filename
+        )[1]
 
         if not suffix:
             suffix = ".jpg"
@@ -998,18 +1087,34 @@ def api_analyze_color():
             delete=False,
             suffix=suffix
         ) as temp_file:
-            image.save(temp_file.name)
-            temp_path = temp_file.name
+
+            image.save(
+                temp_file.name
+            )
+
+            temp_path = (
+                temp_file.name
+            )
+
+        # ====================================================
+        # 7. 色彩分析 + MongoDB 相似色搜尋
+        # ====================================================
 
         result = analyze_color(
-            temp_path,
-            category
+            image_path=temp_path,
+            category=category,
+            product_data=product_data
         )
 
-        return jsonify(result), 200
+        return jsonify(
+            result
+        ), 200
 
     except Exception as e:
-        app.logger.exception("Color analysis failed")
+
+        app.logger.exception(
+            "Color analysis failed"
+        )
 
         return jsonify({
             "success": False,
@@ -1017,8 +1122,16 @@ def api_analyze_color():
         }), 500
 
     finally:
-        if temp_path and os.path.exists(temp_path):
-            os.remove(temp_path)
+
+        if (
+            temp_path
+            and os.path.exists(
+                temp_path
+            )
+        ):
+            os.remove(
+                temp_path
+            )
 
 if __name__ == "__main__":
     init_db()

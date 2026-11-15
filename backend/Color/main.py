@@ -30,16 +30,6 @@ from Color.extraction.color_extract import (
 
 
 # ============================================================
-# Lipstick Similarity
-# ============================================================
-
-from Color.extraction.similarity_search_hybrid import (
-    load_data as load_lipstick_data,
-    find_similar_colors as find_lipstick_similar
-)
-
-
-# ============================================================
 # Blush Color Extraction
 # ============================================================
 
@@ -54,12 +44,15 @@ from Color.extraction.blush_color_extract import (
 
 
 # ============================================================
-# Blush Similarity
+# Similarity Functions
 # ============================================================
 
-from Color.extraction.blush_similarity_search_hybrid import (
-    load_data as load_blush_data,
-    find_similar_colors as find_blush_similar
+from Color.extraction.similarity_search_hybrid import (
+    delta_e_2000,
+    hue_difference,
+    hybrid_score,
+    MAX_DELTA_E,
+    MAX_HUE_DIFF
 )
 
 
@@ -84,9 +77,64 @@ def rgb_to_hex(rgb):
     r, g, b = rgb
 
     return (
-        f"#{r:02X}"
-        f"{g:02X}"
-        f"{b:02X}"
+        f"#{int(r):02X}"
+        f"{int(g):02X}"
+        f"{int(b):02X}"
+    )
+
+
+
+# ============================================================
+# HEX -> RGB
+# ============================================================
+
+def hex_to_rgb(color_hex):
+
+    if not color_hex:
+        return None
+
+    color_hex = (
+        str(color_hex)
+        .strip()
+        .lstrip("#")
+    )
+
+    if len(color_hex) == 3:
+
+        color_hex = "".join(
+            char * 2
+            for char in color_hex
+        )
+
+    if len(color_hex) != 6:
+        return None
+
+    try:
+
+        r = int(color_hex[0:2], 16)
+        g = int(color_hex[2:4], 16)
+        b = int(color_hex[4:6], 16)
+
+        return (r, g, b)
+
+    except ValueError:
+
+        return None
+
+
+# ============================================================
+# RGB -> LAB
+# ============================================================
+
+def rgb_to_lab(rgb):
+
+    lab = lipstick_rgb_to_lab(
+        rgb
+    )
+
+    return tuple(
+        float(value)
+        for value in lab
     )
 
 
@@ -112,10 +160,32 @@ def lab_to_hue(lab):
 
 
 # ============================================================
-# Lipstick Analysis
+# Validate Category
 # ============================================================
 
-def analyze_lipstick(image_path):
+def normalize_category(category):
+
+    category = (
+        str(category)
+        .strip()
+        .lower()
+    )
+
+    if category not in SUPPORTED_CATEGORIES:
+
+        raise ValueError(
+            "category 目前只支援 "
+            "'lipstick' 或 'blush'"
+        )
+
+    return category
+
+
+# ============================================================
+# Lipstick Extraction
+# ============================================================
+
+def extract_lipstick(image_path):
 
     image_path = str(image_path)
 
@@ -184,10 +254,6 @@ def analyze_lipstick(image_path):
         rgb
     )
 
-    # --------------------------------------------------------
-    # Convert To Python Native Type
-    # --------------------------------------------------------
-
     rgb = tuple(
         int(value)
         for value in rgb
@@ -198,10 +264,6 @@ def analyze_lipstick(image_path):
         for value in lab
     )
 
-    # --------------------------------------------------------
-    # Result
-    # --------------------------------------------------------
-
     return {
         "rgb": rgb,
         "lab": lab
@@ -209,10 +271,10 @@ def analyze_lipstick(image_path):
 
 
 # ============================================================
-# Blush Analysis
+# Blush Extraction
 # ============================================================
 
-def analyze_blush(image_path):
+def extract_blush(image_path):
 
     image_path = str(image_path)
 
@@ -313,10 +375,6 @@ def analyze_blush(image_path):
         rgb
     )
 
-    # --------------------------------------------------------
-    # Convert To Python Native Type
-    # --------------------------------------------------------
-
     rgb = tuple(
         int(value)
         for value in rgb
@@ -337,10 +395,6 @@ def analyze_blush(image_path):
         int(skin_bgr[0])
     )
 
-    # --------------------------------------------------------
-    # Result
-    # --------------------------------------------------------
-
     return {
         "rgb": rgb,
         "lab": lab,
@@ -349,223 +403,22 @@ def analyze_blush(image_path):
 
 
 # ============================================================
-# Similarity Search
+# Extract Color Only
+#
+# 給商品新增 / 更新時使用
+#
+# 不查相似色
+# 不讀 CSV
 # ============================================================
 
-def search_similar_colors(
-    rgb,
-    lab,
-    category,
-    query_product_id=None
-):
-
-    # ========================================================
-    # Query
-    # ========================================================
-
-    query = {
-        "product_id": (
-            query_product_id
-            if query_product_id
-            else "__query__"
-        ),
-
-        "rgb": rgb,
-        "lab": lab
-    }
-
-    # ========================================================
-    # Lipstick
-    # ========================================================
-
-    if category == "lipstick":
-
-        data = load_lipstick_data()
-
-        results = (
-            find_lipstick_similar(
-                query,
-                data
-            )
-        )
-
-    # ========================================================
-    # Blush
-    # ========================================================
-
-    elif category == "blush":
-
-        data = load_blush_data()
-
-        results = (
-            find_blush_similar(
-                query,
-                data
-            )
-        )
-
-    # ========================================================
-    # Unsupported
-    # ========================================================
-
-    else:
-
-        raise ValueError(
-            f"Unsupported category: {category}"
-        )
-
-    # ========================================================
-    # 建立商品資料索引
-    #
-    # blush similarity 回傳本身沒有 rgb / lab
-    # 所以從原始資料補回來
-    # ========================================================
-
-    data_map = {
-        item["product_id"]: item
-        for item in data
-    }
-
-    # ========================================================
-    # TOP K
-    # ========================================================
-
-    results = results[:TOP_K]
-
-    formatted_results = []
-
-    # ========================================================
-    # Format Result
-    # ========================================================
-
-    for item in results:
-
-        product_id = (
-            item["product_id"]
-        )
-
-        product_data = (
-            data_map.get(
-                product_id,
-                {}
-            )
-        )
-
-        item_rgb = (
-            product_data.get(
-                "rgb",
-                ()
-            )
-        )
-
-        item_lab = (
-            product_data.get(
-                "lab",
-                ()
-            )
-        )
-
-        item_color_hex = (
-            rgb_to_hex(
-                item_rgb
-            )
-            if item_rgb
-            else ""
-        )
-
-        item_hue = (
-            lab_to_hue(
-                item_lab
-            )
-            if item_lab
-            else None
-        )
-
-        formatted_results.append({
-
-            "product_id": (
-                product_id
-            ),
-
-            "color_hex": (
-                item_color_hex
-            ),
-
-            "rgb": [
-                int(value)
-                for value in item_rgb
-            ],
-
-            "lab": [
-                round(
-                    float(value),
-                    2
-                )
-                for value in item_lab
-            ],
-
-            "hue": (
-                item_hue
-            ),
-
-            "delta_e": round(
-                float(
-                    item["delta_e"]
-                ),
-                4
-            ),
-
-            "hue_difference": round(
-                float(
-                    item["hue_diff"]
-                ),
-                4
-            ),
-
-            "score": round(
-                float(
-                    item["score"]
-                ),
-                6
-            )
-        })
-
-    return formatted_results
-
-
-# ============================================================
-# Main Color Analysis
-# ============================================================
-
-def analyze_color(
+def extract_color(
     image_path,
     category
 ):
 
-    # ========================================================
-    # Normalize Category
-    # ========================================================
-
-    category = (
-        str(category)
-        .strip()
-        .lower()
+    category = normalize_category(
+        category
     )
-
-    # ========================================================
-    # Validate Category
-    # ========================================================
-
-    if category not in SUPPORTED_CATEGORIES:
-
-        raise ValueError(
-            "category 目前只支援 "
-            "'lipstick' 或 'blush'"
-        )
-
-    # ========================================================
-    # Check Image
-    # ========================================================
 
     image_path = Path(
         image_path
@@ -577,29 +430,29 @@ def analyze_color(
             f"Image not found: {image_path}"
         )
 
-    # ========================================================
-    # Extract Color
-    # ========================================================
+    # --------------------------------------------------------
+    # Lipstick
+    # --------------------------------------------------------
 
     if category == "lipstick":
 
         color_result = (
-            analyze_lipstick(
+            extract_lipstick(
                 image_path
             )
         )
+
+    # --------------------------------------------------------
+    # Blush
+    # --------------------------------------------------------
 
     else:
 
         color_result = (
-            analyze_blush(
+            extract_blush(
                 image_path
             )
         )
-
-    # ========================================================
-    # RGB / LAB
-    # ========================================================
 
     rgb = color_result[
         "rgb"
@@ -608,49 +461,6 @@ def analyze_color(
     lab = color_result[
         "lab"
     ]
-
-    # ========================================================
-    # HEX / Hue
-    # ========================================================
-
-    color_hex = rgb_to_hex(
-        rgb
-    )
-
-    hue = lab_to_hue(
-        lab
-    )
-
-    # ========================================================
-    # Product ID
-    #
-    # lipstick_01.jpg
-    # ->
-    # lipstick_01
-    #
-    # 用來排除 similarity 裡的自己
-    # ========================================================
-
-    query_product_id = (
-        image_path.stem
-    )
-
-    # ========================================================
-    # Similarity Search
-    # ========================================================
-
-    similar_products = (
-        search_similar_colors(
-            rgb,
-            lab,
-            category,
-            query_product_id
-        )
-    )
-
-    # ========================================================
-    # Final Result
-    # ========================================================
 
     result = {
 
@@ -661,7 +471,9 @@ def analyze_color(
         "color": {
 
             "color_hex": (
-                color_hex
+                rgb_to_hex(
+                    rgb
+                )
             ),
 
             "rgb": [
@@ -678,18 +490,16 @@ def analyze_color(
             ],
 
             "hue": (
-                hue
+                lab_to_hue(
+                    lab
+                )
             )
-        },
-
-        "similar_products": (
-            similar_products
-        )
+        }
     }
 
-    # ========================================================
+    # --------------------------------------------------------
     # Blush Skin Reference
-    # ========================================================
+    # --------------------------------------------------------
 
     if (
         category == "blush"
@@ -722,10 +532,380 @@ def analyze_color(
 
 
 # ============================================================
-# Test Lipstick
+# Normalize Product Data
+#
+# 支援：
+# 1. 已有 rgb + lab -> 直接使用
+# 2. 只有 color_hex -> HEX -> RGB -> LAB
+#
+# 同時保留前端顯示需要的商品資訊
 # ============================================================
 
-def test_lipstick():
+def normalize_product_data(
+    product_data
+):
+
+    normalized = []
+
+    for item in product_data:
+
+        product_id = (
+            item.get("product_id")
+            or item.get("_id")
+        )
+
+        if not product_id:
+            continue
+
+        product_id = str(product_id)
+
+        category = (
+            item.get("category")
+            or ""
+        )
+
+        brand = (
+            item.get("brand")
+            or ""
+        )
+
+        product_name = (
+            item.get("product_name")
+            or ""
+        )
+
+        shade = (
+            item.get("shade")
+            or ""
+        )
+
+        image_url = (
+            item.get("image_url")
+            or ""
+        )
+
+        color_hex = (
+            item.get("color_hex")
+            or ""
+        )
+
+        rgb = item.get("rgb")
+        lab = item.get("lab")
+
+        if rgb is not None:
+
+            try:
+
+                rgb = tuple(
+                    int(value)
+                    for value in rgb
+                )
+
+                if len(rgb) != 3:
+                    rgb = None
+
+            except (TypeError, ValueError):
+
+                rgb = None
+
+        if (
+            rgb is None
+            and color_hex
+        ):
+
+            rgb = hex_to_rgb(
+                color_hex
+            )
+
+        if rgb is None:
+            continue
+
+        if lab is not None:
+
+            try:
+
+                lab = tuple(
+                    float(value)
+                    for value in lab
+                )
+
+                if len(lab) != 3:
+                    lab = None
+
+            except (TypeError, ValueError):
+
+                lab = None
+
+        if lab is None:
+
+            lab = rgb_to_lab(
+                rgb
+            )
+
+        color_hex = rgb_to_hex(
+            rgb
+        )
+
+        category = (
+            str(category)
+            .strip()
+            .lower()
+        )
+
+        normalized.append({
+
+            "product_id": product_id,
+            "category": category,
+            "brand": str(brand),
+            "product_name": str(product_name),
+            "shade": str(shade),
+            "image_url": str(image_url),
+            "color_hex": color_hex,
+            "rgb": rgb,
+            "lab": lab
+        })
+
+    return normalized
+
+
+# ============================================================
+# Find Similar Products
+#
+# product_data 由 MongoDB / 後端提供
+# 支援 rgb/lab 或 color_hex
+# ============================================================
+
+def find_similar_products(
+    query_color,
+    product_data,
+    category,
+    query_product_id=None,
+    top_k=TOP_K
+):
+
+    category = normalize_category(
+        category
+    )
+
+    query_lab = tuple(
+        float(value)
+        for value in query_color["lab"]
+    )
+
+    data = normalize_product_data(
+        product_data
+    )
+
+    results = []
+
+    for item in data:
+
+        if (
+            query_product_id
+            and item["product_id"]
+            == str(query_product_id)
+        ):
+            continue
+
+        if (
+            item["category"]
+            and item["category"]
+            != category
+        ):
+            continue
+
+        delta_e = delta_e_2000(
+            query_lab,
+            item["lab"]
+        )
+
+        hue_diff = hue_difference(
+            query_lab,
+            item["lab"]
+        )
+
+        score = hybrid_score(
+            delta_e,
+            hue_diff
+        )
+
+        if (
+            delta_e <= MAX_DELTA_E
+            and hue_diff <= MAX_HUE_DIFF
+        ):
+
+            results.append({
+
+                "product_id": item["product_id"],
+                "brand": item["brand"],
+                "product_name": item["product_name"],
+                "shade": item["shade"],
+                "image_url": item["image_url"],
+
+                "color_hex": item["color_hex"],
+
+                "rgb": [
+                    int(value)
+                    for value in item["rgb"]
+                ],
+
+                "lab": [
+                    round(float(value), 2)
+                    for value in item["lab"]
+                ],
+
+                "hue": lab_to_hue(
+                    item["lab"]
+                ),
+
+                "delta_e": round(
+                    float(delta_e),
+                    4
+                ),
+
+                "hue_difference": round(
+                    float(hue_diff),
+                    4
+                ),
+
+                "score": round(
+                    float(score),
+                    6
+                )
+            })
+
+    results.sort(
+        key=lambda item: item["score"]
+    )
+
+    return results[:top_k]
+
+
+# ============================================================
+# Full Analyze
+#
+# 取色 + 後端 DB 商品相似色
+# ============================================================
+
+def analyze_color(
+    image_path,
+    category,
+    product_data=None,
+    query_product_id=None
+):
+
+    # ========================================================
+    # Step 1：取色
+    # ========================================================
+
+    result = extract_color(
+        image_path,
+        category
+    )
+
+    # ========================================================
+    # Step 2：如果後端沒有提供商品資料
+    # 就只回傳取色結果
+    # ========================================================
+
+    if product_data is None:
+
+        result[
+            "similar_products"
+        ] = []
+
+        return result
+
+    # ========================================================
+    # Step 3：從後端提供的商品資料找相似色
+    # ========================================================
+
+    similar_products = (
+        find_similar_products(
+            query_color=result[
+                "color"
+            ],
+            product_data=product_data,
+            category=category,
+            query_product_id=query_product_id
+        )
+    )
+
+    result[
+        "similar_products"
+    ] = (
+        similar_products
+    )
+
+    return result
+
+
+# ============================================================
+# Test
+# ============================================================
+
+def main():
+
+    # ========================================================
+    # 模擬後端資料庫資料
+    # ========================================================
+
+    product_data = [
+
+        {
+            "product_id": "lipstick_01",
+            "category": "lipstick",
+            "brand": "Demo Brand",
+            "product_name": "Demo Lipstick 01",
+            "shade": "01",
+            "image_url": "",
+            "color_hex": "#904A4C"
+        },
+
+        {
+            "product_id": "lipstick_08",
+            "category": "lipstick",
+            "brand": "Demo Brand",
+            "product_name": "Demo Lipstick 08",
+            "shade": "08",
+            "image_url": "",
+            "color_hex": "#A05F5D"
+        },
+
+        {
+            "product_id": "blush_03",
+            "category": "blush",
+            "brand": "Demo Brand",
+            "product_name": "Demo Blush 03",
+            "shade": "03",
+            "image_url": "",
+            "color_hex": "#9D7B6F"
+        },
+
+        {
+            "product_id": "blush_07",
+            "category": "blush",
+            "brand": "Demo Brand",
+            "product_name": "Demo Blush 07",
+            "shade": "07",
+            "image_url": "",
+            "color_hex": "#9F7E74"
+        },
+
+        {
+            "product_id": "blush_08",
+            "category": "blush",
+            "brand": "Demo Brand",
+            "product_name": "Demo Blush 08",
+            "shade": "08",
+            "image_url": "",
+            "color_hex": "#94776C"
+        }
+    ]
+
+    # ========================================================
+    # Lipstick Test
+    # ========================================================
 
     lipstick_image = (
         PROJECT_ROOT
@@ -741,25 +921,26 @@ def test_lipstick():
     print("LIPSTICK TEST")
     print("=" * 70)
 
-    result = analyze_color(
-        lipstick_image,
-        "lipstick"
+    lipstick_result = (
+        analyze_color(
+            image_path=lipstick_image,
+            category="lipstick",
+            product_data=product_data,
+            query_product_id="lipstick_01"
+        )
     )
 
     print(
         json.dumps(
-            result,
+            lipstick_result,
             ensure_ascii=False,
             indent=2
         )
     )
 
-
-# ============================================================
-# Test Blush
-# ============================================================
-
-def test_blush():
+    # ========================================================
+    # Blush Test
+    # ========================================================
 
     blush_image = (
         PROJECT_ROOT
@@ -775,14 +956,18 @@ def test_blush():
     print("BLUSH TEST")
     print("=" * 70)
 
-    result = analyze_color(
-        blush_image,
-        "blush"
+    blush_result = (
+        analyze_color(
+            image_path=blush_image,
+            category="blush",
+            product_data=product_data,
+            query_product_id="blush_01"
+        )
     )
 
     print(
         json.dumps(
-            result,
+            blush_result,
             ensure_ascii=False,
             indent=2
         )
@@ -790,27 +975,8 @@ def test_blush():
 
 
 # ============================================================
-# Main
-# ============================================================
-
-def main():
-
-    # --------------------------------------------------------
-    # Lipstick
-    # --------------------------------------------------------
-
-    test_lipstick()
-
-    # --------------------------------------------------------
-    # Blush
-    # --------------------------------------------------------
-
-    test_blush()
-
-
-# ============================================================
 # Run
 # ============================================================
 
 if __name__ == "__main__":
-    main()
+    main()  
