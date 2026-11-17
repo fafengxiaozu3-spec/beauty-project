@@ -1,5 +1,6 @@
 from flask import Flask, request, jsonify
 import os
+import requests
 import tempfile
 from Color.main import analyze_color
 import re
@@ -1132,6 +1133,120 @@ def api_analyze_color():
             os.remove(
                 temp_path
             )
+
+@app.route("/api/analyze-product", methods=["POST"])
+def api_analyze_product():
+    try:
+        # ====================================================
+        # 1. 取得 0050 OCR API 網址
+        # ====================================================
+
+        ocr_api_url = os.getenv("OCR_API_URL")
+
+        if not ocr_api_url:
+            return jsonify({
+                "success": False,
+                "error": "OCR_API_URL 尚未設定"
+            }), 500
+
+        # ====================================================
+        # 2. 接收前端圖片
+        # ====================================================
+
+        front_image = request.files.get("front_image")
+        label_image = request.files.get("label_image")
+
+        # 至少要有一張圖片
+        if not front_image and not label_image:
+            return jsonify({
+                "success": False,
+                "error": "front_image 或 label_image 至少要提供一張"
+            }), 400
+
+        # ====================================================
+        # 3. 準備轉送給 0050 的圖片
+        # ====================================================
+
+        files = {}
+
+        if front_image and front_image.filename:
+            files["front_image"] = (
+                front_image.filename,
+                front_image.stream,
+                front_image.content_type
+            )
+
+        if label_image and label_image.filename:
+            files["label_image"] = (
+                label_image.filename,
+                label_image.stream,
+                label_image.content_type
+            )
+
+        # ====================================================
+        # 4. Render → 0050 OCR API
+        # ====================================================
+
+        response = requests.post(
+            f"{ocr_api_url}/analyze-product",
+            files=files,
+            timeout=120
+        )
+
+        # ====================================================
+        # 5. 解析 0050 回傳結果
+        # ====================================================
+
+        try:
+            result = response.json()
+
+        except ValueError:
+            return jsonify({
+                "success": False,
+                "error": "0050 OCR API 回傳格式不是 JSON"
+            }), 502
+
+        # ====================================================
+        # 6. OCR API 本身有錯誤
+        # ====================================================
+
+        if not response.ok:
+            return jsonify({
+                "success": False,
+                "error": "0050 OCR API 執行失敗",
+                "ocr_response": result
+            }), response.status_code
+
+        # ====================================================
+        # 7. 原封不動回傳給前端
+        # ====================================================
+
+        return jsonify(result), 200
+
+    except requests.exceptions.Timeout:
+
+        return jsonify({
+            "success": False,
+            "error": "OCR 辨識逾時"
+        }), 504
+
+    except requests.exceptions.ConnectionError:
+
+        return jsonify({
+            "success": False,
+            "error": "目前無法連線至 0050 OCR Server"
+        }), 503
+
+    except Exception as e:
+
+        app.logger.exception(
+            "OCR API proxy failed"
+        )
+
+        return jsonify({
+            "success": False,
+            "error": str(e)
+        }), 500
 
 if __name__ == "__main__":
     init_db()
