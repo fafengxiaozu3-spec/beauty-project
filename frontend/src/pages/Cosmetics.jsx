@@ -13,6 +13,8 @@ function Cosmetics() {
   const [showForm, setShowForm] = useState(false);
 
   const [detectedColor, setDetectedColor] = useState("");
+  const [analyzingColor, setAnalyzingColor] = useState(false);
+  const [colorError, setColorError] = useState("");
 
   // 商品照片
   const [selectedImage, setSelectedImage] = useState(null);
@@ -25,6 +27,9 @@ function Cosmetics() {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+  
+  // 區分產品照片剪裁與 AI 顏色辨識剪裁
+  const [cropMode, setCropMode] = useState("product");
 
   // 詳細資料
   const [showDetail, setShowDetail] = useState(false);
@@ -58,7 +63,10 @@ function Cosmetics() {
   // =========================
   function resetForm() {
     setEditMode(false);
+
+    // 清除 AI 顏色辨識結果與錯誤訊息
     setDetectedColor("");
+    setColorError("");
 
     setForm({
       product_name: "",
@@ -73,7 +81,7 @@ function Cosmetics() {
     setSelectedImage(null);
     setImagePreview("");
     setRemoveImage(false);
-    
+
     setDateMode("manufacture");
   }
 
@@ -128,14 +136,21 @@ function Cosmetics() {
   // 表單輸入
   // =========================
   function handleChange(e) {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value
-    });
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value
+    }));
+
+    // 更換產品分類時，清除原本的辨識結果
+    if (name === "category" && value !== form.category) {
+      setDetectedColor("");
+      setColorError("");
+    }
   }
 
-  // 選擇商品照片
-  
+
   // =========================
   // 選擇商品照片
   // =========================
@@ -159,6 +174,7 @@ function Cosmetics() {
     const reader = new FileReader();
 
     reader.onload = () => {
+      setCropMode("product");
       setCropImage(reader.result);
       setCrop({ x: 0, y: 0 });
       setZoom(1);
@@ -236,18 +252,34 @@ function Cosmetics() {
         croppedAreaPixels
       );
 
-      const preview = URL.createObjectURL(croppedFile);
+      if (cropMode === "color") {
+        // AI 顏色辨識：使用裁切後的照片
+        setShowCrop(false);
+        setCropImage("");
+        setCroppedAreaPixels(null);
 
-      setSelectedImage(croppedFile);
-      setImagePreview(preview);
+        await analyzeColor(croppedFile);
 
-      setShowCrop(false);
-      setCropImage("");
-      setCroppedAreaPixels(null);
+      } else {
+        // 原本的產品照片剪裁功能
+        const preview = URL.createObjectURL(croppedFile);
 
-    } catch (err) {
-      console.error("剪裁照片失敗：", err);
-      alert("照片剪裁失敗，請重新選擇圖片");
+        setSelectedImage(croppedFile);
+        setImagePreview(preview);
+
+        setShowCrop(false);
+        setCropImage("");
+        setCroppedAreaPixels(null);
+      }
+
+    } catch (error) {
+      console.error("照片剪裁失敗：", error);
+
+      if (cropMode === "color") {
+        setColorError("照片剪裁失敗，請重新拍攝");
+      } else {
+        alert("照片剪裁失敗，請重新選擇圖片");
+      }
     }
   }
 
@@ -261,7 +293,6 @@ function Cosmetics() {
     setCrop({ x: 0, y: 0 });
     setZoom(1);
   }
-
   
   // =========================
   // 新增產品
@@ -318,6 +349,12 @@ function Cosmetics() {
             brand: form.brand,
             category: form.category,
             shade: form.shade,
+
+             // AI 辨識的顏色
+            color_hex: ["唇彩", "腮紅"].includes(form.category)
+            ? detectedColor || null
+            : null,
+
             date_mode: dateMode,
             manufacture_date:
               dateMode === "manufacture"
@@ -442,6 +479,10 @@ function Cosmetics() {
             category: form.category,
             shade: form.shade,
 
+            color_hex: ["唇彩", "腮紅"].includes(form.category)
+              ? detectedColor || null
+              : null,
+
             date_mode: dateMode,
 
             manufacture_date:
@@ -483,6 +524,111 @@ function Cosmetics() {
     }
   }
 
+  // =========================
+  // 顏色辨識
+  // =========================
+  function handleColorImageChange(e) {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setColorError("請選擇圖片檔案");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setColorError("圖片大小不能超過 10 MB");
+      e.target.value = "";
+      return;
+    }
+
+    setColorError("");
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      setCropMode("color");
+      setCropImage(reader.result);
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+      setCroppedAreaPixels(null);
+      setShowCrop(true);
+    };
+
+    reader.onerror = () => {
+      setColorError("照片讀取失敗，請重新拍攝");
+    };
+
+    reader.readAsDataURL(file);
+
+    e.target.value = "";
+  }
+
+
+  async function analyzeColor(file) {
+    const categoryMap = {
+      唇彩: "lipstick",
+      腮紅: "blush"
+    };
+
+    const apiCategory = categoryMap[form.category];
+
+    if (!apiCategory) {
+      setColorError("目前只支援唇彩與腮紅辨識");
+      return;
+    }
+
+    setAnalyzingColor(true);
+    setColorError("");
+    setDetectedColor("");
+
+    try {
+      const userId = localStorage.getItem("lineUserId");
+
+      if (!userId) {
+        throw new Error("無法取得使用者資料，請重新開啟頁面");
+      }
+
+      const formData = new FormData();
+
+      formData.append("image", file);
+      formData.append("category", apiCategory);
+      formData.append("user_id", userId);
+
+      const response = await fetch(
+        "https://mybeautystudio-backend.onrender.com/api/analyze-color",
+        {
+          method: "POST",
+          body: formData
+        }
+      );
+
+      const result = await response.json();
+
+      if (
+        !response.ok ||
+        !result.success ||
+        !/^#[0-9a-fA-F]{6}$/.test(result.color?.color_hex || "")
+      ) {
+        throw new Error(
+          result.message ||
+          result.error ||
+          "顏色辨識失敗"
+        );
+      }
+
+      setDetectedColor(result.color.color_hex);
+
+    } catch (error) {
+      console.error("AI 顏色辨識失敗：", error);
+      setColorError(error.message || "顏色辨識失敗，請重試");
+
+    } finally {
+      setAnalyzingColor(false);
+    }
+  }
 
   // =========================
   // 搜尋
@@ -1052,40 +1198,62 @@ function Cosmetics() {
                   拍攝辨識產品顏色
               ========================= */}
 
-              <div className="color-scan-section">
-                <button
-                  type="button"
-                  className="color-scan-btn"
-                  onClick={() => {
-                    setDetectedColor("#C87585");
-                  }}
-                >
-                  <svg
-                    width="22"
-                    height="22"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+              {["唇彩", "腮紅"].includes(form.category) && (
+                <div className="color-scan-section">
+
+                  <label
+                    htmlFor="color-scan-image"
+                    className="color-scan-btn"
+                    style={{
+                      opacity: analyzingColor ? 0.6 : 1,
+                      pointerEvents: analyzingColor ? "none" : "auto"
+                    }}
                   >
-                    <path d="M4 8V5a1 1 0 0 1 1-1h3" />
-                    <path d="M16 4h3a1 1 0 0 1 1 1v3" />
-                    <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
-                    <path d="M8 20H5a1 1 0 0 1-1-1v-3" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
+                    <svg
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M4 8V5a1 1 0 0 1 1-1h3" />
+                      <path d="M16 4h3a1 1 0 0 1 1 1v3" />
+                      <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
+                      <path d="M8 20H5a1 1 0 0 1-1-1v-3" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
 
-                  拍照辨識顏色
-                </button>
+                    {analyzingColor ? "AI 辨識中..." : "拍照辨識顏色"}
+                  </label>
 
-                {detectedColor && (
-                  <p className="detected-color-text">
-                    已辨識顏色：{detectedColor}
-                  </p>
-                )}
-              </div>
+                  <input
+                    id="color-scan-image"
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleColorImageChange}
+                    disabled={analyzingColor}
+                    style={{ display: "none" }}
+                  />
+
+                  {detectedColor && (
+                    <p className="detected-color-text">
+                      已辨識顏色：{detectedColor}
+                    </p>
+                  )}
+
+                  {colorError && (
+                    <p className="detected-color-text" style={{ color: "#c44" }}>
+                      {colorError}
+                    </p>
+                  )}
+
+                </div>
+              )}
+
 
               {/* =========================
                   分類
@@ -1203,7 +1371,17 @@ function Cosmetics() {
 
             <div className="crop-modal">
 
-              <h2>剪裁產品照片</h2>
+              <h2>
+                {cropMode === "color"
+                  ? "剪裁要辨識的顏色"
+                  : "剪裁產品照片"}
+              </h2>
+
+              {cropMode === "color" && (
+                <p className="crop-color-hint">
+                  請移動或放大照片，讓範圍盡量填滿顏色，避免背景影響辨識結果
+                </p>
+              )}
 
               <div className="crop-container">
                 <Cropper
@@ -1253,7 +1431,9 @@ function Cosmetics() {
                   className="crop-confirm"
                   onClick={confirmCrop}
                 >
-                  確認剪裁
+                  {cropMode === "color"
+                    ? "確認並辨識顏色"
+                    : "確認剪裁"}
                 </button>
 
               </div>
