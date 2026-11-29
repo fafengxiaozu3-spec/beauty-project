@@ -45,6 +45,48 @@ function Skincare() {
 
   const [dateMode, setDateMode] = useState("manufacture");
 
+  // =========================
+  // OCR 商品資訊辨識
+  // =========================
+  const [showOcr, setShowOcr] = useState(false);
+  const [ocrFrontImage, setOcrFrontImage] = useState(null);
+  const [ocrLabelImage, setOcrLabelImage] = useState(null);
+  const [analyzingProduct, setAnalyzingProduct] = useState(false);
+  const [ocrError, setOcrError] = useState("");
+
+  const [ocrFrontPreview, setOcrFrontPreview] = useState("");
+  const [ocrLabelPreview, setOcrLabelPreview] = useState("");
+
+  // =========================
+  // OCR 正面照片預覽
+  // =========================
+  useEffect(() => {
+    if (!ocrFrontImage) {
+      setOcrFrontPreview("");
+      return;
+    }
+
+    const url = URL.createObjectURL(ocrFrontImage);
+    setOcrFrontPreview(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [ocrFrontImage]);
+
+  // =========================
+  // OCR 背面照片預覽
+  // =========================
+  useEffect(() => {
+    if (!ocrLabelImage) {
+      setOcrLabelPreview("");
+      return;
+    }
+
+    const url = URL.createObjectURL(ocrLabelImage);
+    setOcrLabelPreview(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [ocrLabelImage]);
+
   function toggleMenu() {
     setMenuOpen((prev) => !prev);
   }
@@ -81,6 +123,178 @@ function Skincare() {
 
     setDateMode("manufacture");
   }
+
+  // =========================
+// 開啟 OCR 商品資訊掃描
+// =========================
+function openOcr() {
+  setOcrFrontImage(null);
+  setOcrLabelImage(null);
+  setOcrError("");
+  setShowOcr(true);
+}
+
+function closeOcr() {
+  if (analyzingProduct) return;
+
+  setShowOcr(false);
+  setOcrFrontImage(null);
+  setOcrLabelImage(null);
+  setOcrError("");
+}
+
+// =========================
+// OCR 圖片檢查
+// =========================
+function handleOcrImage(e, type) {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    setOcrError("請選擇圖片檔案");
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    setOcrError("單張圖片不能超過 10 MB");
+    return;
+  }
+
+  setOcrError("");
+
+  if (type === "front") {
+    setOcrFrontImage(file);
+  } else {
+    setOcrLabelImage(file);
+  }
+}
+
+// =========================
+// OCR 商品資訊辨識
+// =========================
+async function analyzeProductInfo() {
+  if (analyzingProduct) return;
+
+  if (!ocrFrontImage && !ocrLabelImage) {
+    setOcrError("請至少上傳一張商品照片");
+    return;
+  }
+
+  setAnalyzingProduct(true);
+  setOcrError("");
+
+  try {
+    const formData = new FormData();
+
+    // 告訴後端目前辨識的是保養品
+    formData.append("product_type", "skincare");
+
+    if (ocrFrontImage) {
+      formData.append("front_image", ocrFrontImage);
+    }
+
+    if (ocrLabelImage) {
+      formData.append("label_image", ocrLabelImage);
+    }
+
+    const response = await fetch(
+      "https://mybeautystudio-backend.onrender.com/api/analyze-product",
+      {
+        method: "POST",
+        body: formData
+      }
+    );
+
+    const result = await response.json();
+
+    if (
+      !response.ok ||
+      !result.success ||
+      !result.product
+    ) {
+      throw new Error(
+        result.message ||
+        result.error ||
+        "商品資訊辨識失敗"
+      );
+    }
+
+    const product = result.product;
+
+    // 取得保養品下拉選單支援的分類
+    const validCategories = Array.from(
+      document.querySelectorAll(
+        '.popup select[name="category"] option'
+      )
+    )
+      .map((option) => option.value)
+      .filter(Boolean);
+
+    const recognizedCategory =
+      typeof product.category === "string"
+        ? product.category.trim()
+        : "";
+
+    const category = validCategories.includes(
+      recognizedCategory
+    )
+      ? recognizedCategory
+      : "";
+
+    // 判斷日期輸入模式
+    let nextDateMode = "manufacture";
+
+    if (product.date_mode === "direct") {
+      nextDateMode = "direct";
+    } else if (
+      product.date_mode === "manufacture" ||
+      product.date_mode === "calculate"
+    ) {
+      nextDateMode = "manufacture";
+    } else if (
+      product.expire_date &&
+      !product.manufacture_date
+    ) {
+      nextDateMode = "direct";
+    }
+
+    // 將辨識結果填入保養品表單
+    setForm((prev) => ({
+      ...prev,
+      brand: product.brand || prev.brand,
+      product_name:
+        product.product_name || prev.product_name,
+      category: category || prev.category,
+      manufacture_date:
+        product.manufacture_date || "",
+      expire_months:
+        product.expire_months ?? "",
+      expire_date:
+        product.expire_date || ""
+    }));
+
+    setDateMode(nextDateMode);
+
+    // 關閉 OCR 視窗
+    setShowOcr(false);
+    setOcrFrontImage(null);
+    setOcrLabelImage(null);
+
+  } catch (error) {
+    console.error("OCR 商品辨識失敗：", error);
+
+    setOcrError(
+      error.message || "商品資訊辨識失敗，請重試"
+    );
+
+  } finally {
+    setAnalyzingProduct(false);
+  }
+}
+
+
 
   // =========================
   // 取得保養品
@@ -969,9 +1183,7 @@ function Skincare() {
                 <button
                   type="button"
                   className="scan-product-btn"
-                  onClick={() => {
-                    alert("掃描辨識功能即將推出！");
-                  }}
+                  onClick={openOcr}
                 >
                   <svg
                     className="scan-icon"
@@ -1121,6 +1333,243 @@ function Skincare() {
 
           </>
 
+        )}
+
+        {/* =========================
+            OCR 商品資訊掃描視窗
+        ========================= */}
+
+        {showOcr && (
+          <div className="ocr-overlay">
+            <div className="ocr-modal">
+
+              <div className="ocr-header">
+                <h2>AI 掃描產品資訊</h2>
+
+                <button
+                  type="button"
+                  className="ocr-close"
+                  onClick={closeOcr}
+                  disabled={analyzingProduct}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <p className="ocr-description">
+                拍攝產品正面或背面標籤，自動辨識品牌、
+                名稱、分類與效期資訊。
+              </p>
+
+              {/* 正面與背面照片 */}
+              <div className="ocr-image-group">
+
+                {/* 商品正面 */}
+                <div className="ocr-image-item">
+                  <input
+                    id="ocr-front-image"
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) =>
+                      handleOcrImage(e, "front")
+                    }
+                    disabled={analyzingProduct}
+                    hidden
+                  />
+
+                  <label
+                    htmlFor="ocr-front-image"
+                    className="ocr-upload-box"
+                  >
+                    {ocrFrontImage ? (
+                      <>
+                        <img
+                          src={ocrFrontPreview}
+                          alt="商品正面預覽"
+                          className="ocr-preview"
+                        />
+                        <span className="ocr-upload-overlay">
+                          更換照片
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          width="30"
+                          height="30"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.7"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <rect
+                            x="3"
+                            y="3"
+                            width="18"
+                            height="18"
+                            rx="3"
+                          />
+                          <circle cx="8.5" cy="8.5" r="1.5" />
+                          <path d="m3 16 5-5 4 4 3-3 6 6" />
+                        </svg>
+
+                        <strong>商品正面</strong>
+                        <span>點擊上傳</span>
+                      </>
+                    )}
+                  </label>
+
+                  {ocrFrontImage && (
+                    <button
+                      type="button"
+                      className="ocr-remove-image"
+                      onClick={() => setOcrFrontImage(null)}
+                      disabled={analyzingProduct}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                {/* 商品背面 */}
+                <div className="ocr-image-item">
+                  <input
+                    id="ocr-label-image"
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) =>
+                      handleOcrImage(e, "label")
+                    }
+                    disabled={analyzingProduct}
+                    hidden
+                  />
+
+                  <label
+                    htmlFor="ocr-label-image"
+                    className="ocr-upload-box"
+                  >
+                    {ocrLabelImage ? (
+                      <>
+                        <img
+                          src={ocrLabelPreview}
+                          alt="商品背面預覽"
+                          className="ocr-preview"
+                        />
+                        <span className="ocr-upload-overlay">
+                          更換照片
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          width="30"
+                          height="30"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.7"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <rect
+                            x="3"
+                            y="3"
+                            width="18"
+                            height="18"
+                            rx="3"
+                          />
+                          <circle cx="8.5" cy="8.5" r="1.5" />
+                          <path d="m3 16 5-5 4 4 3-3 6 6" />
+                        </svg>
+
+                        <strong>背面／標籤</strong>
+                        <span>點擊上傳</span>
+                      </>
+                    )}
+                  </label>
+
+                  {ocrLabelImage && (
+                    <button
+                      type="button"
+                      className="ocr-remove-image"
+                      onClick={() => setOcrLabelImage(null)}
+                      disabled={analyzingProduct}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+              </div>
+
+              <p className="ocr-upload-hint">
+                至少上傳一張照片即可進行辨識
+              </p>
+
+              {ocrError && (
+                <p className="ocr-error">
+                  {ocrError}
+                </p>
+              )}
+
+              {analyzingProduct && (
+                <div className="ocr-loading">
+                  <p>AI 正在辨識產品資訊，請稍候...</p>
+
+                  <div className="ocr-loading-track">
+                    <div className="ocr-loading-bar"></div>
+                  </div>
+                </div>
+              )}
+              
+              {/* 操作按鈕 */}
+              <div className="ocr-actions">
+                <button
+                  type="button"
+                  className="ocr-cancel"
+                  onClick={closeOcr}
+                  disabled={analyzingProduct}
+                >
+                  取消
+                </button>
+
+                <button
+                  type="button"
+                  className="ocr-confirm"
+                  onClick={analyzeProductInfo}
+                  disabled={
+                    analyzingProduct ||
+                    (!ocrFrontImage && !ocrLabelImage)
+                  }
+                >
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 8V5a1 1 0 0 1 1-1h3" />
+                    <path d="M16 4h3a1 1 0 0 1 1 1v3" />
+                    <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
+                    <path d="M8 20H5a1 1 0 0 1-1-1v-3" />
+                    <path d="M4 12h16" />
+                  </svg>
+
+                  {analyzingProduct
+                    ? "辨識中..."
+                    : "開始辨識"}
+                </button>
+              </div>
+
+            </div>
+          </div>
         )}
         
         {/* =========================
