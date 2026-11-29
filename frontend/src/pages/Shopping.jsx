@@ -435,7 +435,7 @@ function Shopping() {
 
             </div>
 
-            <div className="shopping-detail-actions">
+            <div className="detail-actions">
 
               <button
                 type="button"

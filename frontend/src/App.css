@@ -2280,19 +2280,6 @@ body {
   word-break: break-word;
 }
 
-
-/* =========================
-   編輯 / 刪除按鈕
-========================= */
-
-.shopping-detail-actions {
-  display: flex;
-  gap: 10px;
-
-  margin-top: 20px;
-}
-
-
 /* =========================
    手機版購物清單
 ========================= */
@@ -2365,10 +2352,6 @@ body {
   .shopping-detail-row span,
   .shopping-detail-row strong {
     font-size: 13px;
-  }
-
-  .shopping-detail-actions {
-    margin-top: 18px;
   }
 }
 
