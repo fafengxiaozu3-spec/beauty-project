@@ -3475,3 +3475,13 @@ body {
     transform: translateX(185.7%);
   }
 }
+
+/* =========================
+   防止手機輸入時自動放大畫面
+========================= */
+
+input,
+textarea,
+select {
+  font-size: 16px !important;
+}
