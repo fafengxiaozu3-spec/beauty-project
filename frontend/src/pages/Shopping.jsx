@@ -439,7 +439,7 @@ function Shopping() {
 
               <button
                 type="button"
-                className="shopping-edit-btn"
+                className="edit-product-btn"
                 onClick={openEdit}
               >
                 <svg
@@ -461,7 +461,7 @@ function Shopping() {
 
               <button
                 type="button"
-                className="shopping-delete-btn"
+                className="delete-product-btn"
                 onClick={() => {
                   setDeleteError("");
                   setShowDeleteConfirm(true);
