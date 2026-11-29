@@ -2280,6 +2280,10 @@ body {
   word-break: break-word;
 }
 
+.shopping-detail .detail-actions {
+  margin-top: 20px;
+}
+
 /* =========================
    手機版購物清單
 ========================= */
@@ -2352,6 +2356,10 @@ body {
   .shopping-detail-row span,
   .shopping-detail-row strong {
     font-size: 13px;
+  }
+
+  .shopping-detail .detail-actions {
+    margin-top: 18px;
   }
 }
 
