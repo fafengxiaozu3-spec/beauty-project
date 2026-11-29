@@ -27,6 +27,9 @@ function Skincare() {
   const [showDetail, setShowDetail] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
 
+  // 刪除確認視窗
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
   // 編輯模式
   const [editMode, setEditMode] = useState(false);
 
@@ -579,12 +582,6 @@ async function analyzeProductInfo() {
   async function deleteProduct() {
     if (!selectedProduct) return;
 
-    const confirmDelete = window.confirm(
-      `確定要刪除 ${selectedProduct.brand} ${selectedProduct.product_name} 嗎？`
-    );
-
-    if (!confirmDelete) return;
-
     try {
       await fetch(
         `https://mybeautystudio-backend.onrender.com/api/products/${selectedProduct.id}`,
@@ -599,6 +596,7 @@ async function analyzeProductInfo() {
 
       setShowDetail(false);
       setSelectedProduct(null);
+      setShowDeleteConfirm(false);
     } catch (err) {
       console.log(err);
     }
@@ -1070,7 +1068,7 @@ async function analyzeProductInfo() {
 
                 <button
                   className="delete-product-btn"
-                  onClick={deleteProduct}
+                  onClick={() => setShowDeleteConfirm(true)}
                 >
                   🗑️ 刪除
                 </button>
@@ -1081,6 +1079,71 @@ async function analyzeProductInfo() {
 
           </>
 
+        )}
+        {/* =========================
+            刪除確認視窗
+        ========================= */}
+
+        {showDeleteConfirm && selectedProduct && (
+          <div
+            className="delete-confirm-overlay"
+            onClick={() => setShowDeleteConfirm(false)}
+          >
+            <div
+              className="delete-confirm-modal"
+              onClick={(e) => e.stopPropagation()}
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="確認刪除商品"
+            >
+              <div className="delete-confirm-icon">
+                <svg
+                  width="28"
+                  height="28"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M3 6h18" />
+                  <path d="M8 6V4h8v2" />
+                  <path d="M19 6l-1 14H6L5 6" />
+                  <path d="M10 10v6" />
+                  <path d="M14 10v6" />
+                </svg>
+              </div>
+
+              <h3>確定要刪除商品嗎？</h3>
+
+              <p className="delete-confirm-name">
+                {selectedProduct.brand} {selectedProduct.product_name}
+              </p>
+
+              <p className="delete-confirm-hint">
+                刪除後將無法復原。
+              </p>
+
+              <div className="delete-confirm-actions">
+                <button
+                  type="button"
+                  className="delete-confirm-cancel"
+                  onClick={() => setShowDeleteConfirm(false)}
+                >
+                  取消
+                </button>
+
+                <button
+                  type="button"
+                  className="delete-confirm-submit"
+                  onClick={deleteProduct}
+                >
+                  確認刪除
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
 

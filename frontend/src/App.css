@@ -3485,3 +3485,91 @@ textarea,
 select {
   font-size: 16px !important;
 }
+
+/* =========================
+   刪除商品確認視窗
+========================= */
+
+.delete-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 9999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.delete-confirm-modal {
+  width: 100%;
+  max-width: 340px;
+  max-height: 85dvh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 22px;
+  padding: 26px 20px 22px;
+  text-align: center;
+  box-sizing: border-box;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+}
+
+.delete-confirm-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  background: #fcecf0;
+  color: #c66c82;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.delete-confirm-modal h3 {
+  font-size: 19px;
+  color: #333;
+  margin: 0 0 12px;
+}
+
+.delete-confirm-name {
+  font-size: 15px;
+  color: #555;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  margin: 0 0 8px;
+}
+
+.delete-confirm-hint {
+  font-size: 13px;
+  color: #999;
+  margin: 0 0 24px;
+}
+
+.delete-confirm-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.delete-confirm-actions button {
+  flex: 1;
+  border: none;
+  border-radius: 12px;
+  padding: 13px 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.delete-confirm-cancel {
+  background: #f3f3f3;
+  color: #666;
+}
+
+.delete-confirm-submit {
+  background: #d989a4;
+  color: #fff;
+}
