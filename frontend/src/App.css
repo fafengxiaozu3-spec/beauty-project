@@ -3573,3 +3573,49 @@ select {
   background: #d989a4;
   color: #fff;
 }
+
+/* 編輯與刪除按鈕圖示 */
+.edit-product-btn,
+.delete-product-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.edit-product-btn svg,
+.delete-product-btn svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+/* =========================
+   即將過期：刪除按鈕圖示
+========================= */
+
+.expiry-delete-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c66c82;
+}
+
+.expiry-delete-btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* 刪除失敗提示 */
+.delete-confirm-error {
+  color: #c94c4c;
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+
+/* 刪除處理中 */
+.delete-confirm-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

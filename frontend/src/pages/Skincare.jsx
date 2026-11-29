@@ -1062,7 +1062,21 @@ async function analyzeProductInfo() {
 
                   }}
                 >
-                  ✏️ 編輯
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m16 3 5 5L9 20l-6 1 1-6L16 3Z" />
+                    <path d="m13 6 5 5" />
+                  </svg>
+                  編輯
                 </button>
 
 
@@ -1070,7 +1084,24 @@ async function analyzeProductInfo() {
                   className="delete-product-btn"
                   onClick={() => setShowDeleteConfirm(true)}
                 >
-                  🗑️ 刪除
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 6h18" />
+                    <path d="M8 6V4h8v2" />
+                    <path d="M19 6l-1 14H6L5 6" />
+                    <path d="M10 10v6" />
+                    <path d="M14 10v6" />
+                  </svg>
+                  刪除
                 </button>
 
               </div>
