@@ -2156,7 +2156,7 @@ body {
 
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
 
-  z-index: 1001;
+  z-index: 1151;
 }
 
 .shopping-detail-close {
@@ -2280,51 +2280,9 @@ body {
   word-break: break-word;
 }
 
-
-/* =========================
-   編輯 / 刪除按鈕
-========================= */
-
-.shopping-detail-actions {
-  display: flex;
-  gap: 10px;
-
+.shopping-detail .detail-actions {
   margin-top: 20px;
 }
-
-.shopping-edit-btn,
-.shopping-delete-btn {
-  flex: 1;
-
-  height: 44px;
-
-  border: none;
-  border-radius: 12px;
-
-  font-size: 14px;
-  font-weight: 600;
-
-  -webkit-tap-highlight-color: transparent;
-}
-
-.shopping-edit-btn {
-  background: #fff0f4;
-  color: #d9879d;
-}
-
-.shopping-delete-btn {
-  background: #fff0f0;
-  color: #ff5b6e;
-}
-
-.shopping-edit-btn:active,
-.shopping-edit-btn:focus,
-.shopping-delete-btn:active,
-.shopping-delete-btn:focus {
-  outline: none;
-  box-shadow: none;
-}
-
 
 /* =========================
    手機版購物清單
@@ -2335,6 +2293,7 @@ body {
   .shopping-list {
     gap: 10px;
   }
+
 
   .shopping-item {
     min-height: 68px;
@@ -2399,7 +2358,7 @@ body {
     font-size: 13px;
   }
 
-  .shopping-detail-actions {
+  .shopping-detail .detail-actions {
     margin-top: 18px;
   }
 }
@@ -2743,23 +2702,21 @@ body {
 }
 
 /* 色卡列表 */
-
 .palette-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 10px;
+  width: 100%;
 }
 
 .palette-card {
+  width: 100%;
   min-width: 0;
-  padding: 10px;
-  border: 1px solid #f2e2e7;
-  border-radius: 14px;
-  background: #fff;
-  text-align: left;
+  padding: 6px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-sizing: border-box;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.035);
-  transition: transform 0.2s ease;
 }
 
 .palette-card:hover {
@@ -2768,18 +2725,23 @@ body {
 
 .palette-card-color {
   width: 100%;
-  aspect-ratio: 1;
-  border-radius: 10px;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
 }
 
 .palette-card-info {
-  padding: 10px 2px 2px;
+  padding: 6px 2px 2px;
+  min-width: 0;
 }
 
 .palette-card-brand {
-  margin: 0 0 5px;
+  margin: 0;
   font-size: 12px;
-  color: #b08e9a;
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .palette-card-name {
@@ -2894,8 +2856,10 @@ body {
   }
 
   .palette-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
   }
 
   .palette-card {
@@ -2942,4 +2906,675 @@ body {
 .palette-section-header span {
   font-size: 13px;
   color: #a18e95;
+}
+
+
+/* AI 相似色掃描按鈕 */
+.palette-compare-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  width: 58px;
+  height: 58px;
+  border: none;
+  border-radius: 50%;
+  background: #d88c9a;
+  color: white;
+  cursor: pointer;
+  z-index: 100;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+
+  /* 讓掃描圖示置中 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.palette-compare-fab svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+/* 比對視窗背景 */
+.palette-compare-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+
+  overscroll-behavior: contain;
+}
+
+/* 比對視窗 */
+.palette-compare-modal {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: white;
+  border-radius: 18px;
+  padding: 24px 18px;
+  box-sizing: border-box;
+
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.palette-compare-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  border: none;
+  background: none;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.palette-compare-modal h2 {
+  margin: 0 0 10px;
+  font-size: 21px;
+}
+
+.palette-compare-desc,
+.palette-compare-hint {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #777;
+}
+
+.palette-compare-label {
+  display: block;
+  margin: 20px 0 10px;
+  font-weight: 600;
+}
+
+.palette-compare-types {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.palette-compare-types button {
+  flex: 1;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  background: white;
+  cursor: pointer;
+}
+
+.palette-compare-types button.active {
+  background: #d88c9a;
+  color: white;
+  border-color: #d88c9a;
+}
+
+/* 拍照掃描顏色按鈕 */
+.palette-compare-upload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 13px;
+  border: none;
+  border-radius: 10px;
+  background: #d88c9a;
+  color: white;
+  text-align: center;
+  font-size: 15px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+/* 再次掃描按鈕 */
+.palette-compare-retry {
+  display: block;
+  width: 100%;
+  padding: 13px;
+  border: none;
+  border-radius: 10px;
+  background: #d88c9a;
+  color: white;
+  text-align: center;
+  font-size: 15px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.palette-compare-crop-container {
+  position: relative;
+  width: 100%;
+  height: 280px;
+  background: #222;
+  margin: 15px 0;
+}
+
+.palette-compare-zoom {
+  width: 100%;
+  margin: 12px 0;
+}
+
+.palette-compare-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.palette-compare-actions button {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.palette-compare-actions button:last-child {
+  background: #d88c9a;
+  color: white;
+}
+
+.palette-compare-loading {
+  text-align: center;
+  color: #777;
+}
+
+.palette-compare-error {
+  color: #c0392b;
+  font-size: 14px;
+  margin-top: 12px;
+}
+
+.palette-compare-detected,
+.palette-compare-match {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.palette-compare-swatch {
+  flex-shrink: 0;
+  width: 55px;
+  height: 55px;
+  border-radius: 10px;
+  border: 1px solid #eee;
+}
+
+.palette-compare-match {
+  padding: 12px;
+  border: 1px solid #eee;
+  border-radius: 12px;
+}
+
+.palette-compare-match p {
+  margin: 4px 0;
+  font-size: 13px;
+  color: #666;
+}
+
+.palette-compare-warning {
+  color: #b56a38;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.palette-compare-no-match {
+  color: #666;
+  line-height: 1.6;
+}
+
+.palette-compare-retry {
+  margin-top: 20px;
+}
+
+
+/* =========================
+   OCR 商品資訊掃描視窗
+========================= */
+
+.ocr-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 2000;
+}
+
+.ocr-modal {
+  width: 100%;
+  max-width: 440px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 22px;
+  padding: 24px 20px;
+  box-sizing: border-box;
+}
+
+.ocr-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ocr-header h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  color: #333;
+}
+
+.ocr-close {
+  border: none;
+  background: transparent;
+  color: #888;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.ocr-description {
+  margin: 0 0 22px;
+  color: #777;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* 左右兩個照片區塊 */
+.ocr-image-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ocr-image-item {
+  position: relative;
+  min-width: 0;
+}
+
+/* 照片上傳方框 */
+.ocr-upload-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  height: 150px;
+  border: 1.5px dashed #e3c6cc;
+  border-radius: 14px;
+  background: #fffafb;
+  color: #777;
+  cursor: pointer;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ocr-upload-box svg {
+  color: #c88a98;
+}
+
+.ocr-upload-box strong {
+  font-size: 14px;
+  color: #555;
+  font-weight: 600;
+}
+
+.ocr-upload-box span {
+  font-size: 12px;
+  color: #999;
+}
+
+/* 上傳後的圖片預覽 */
+.ocr-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+}
+
+.ocr-upload-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  color: white !important;
+  text-align: center;
+  font-size: 12px;
+}
+
+/* 移除圖片 */
+.ocr-remove-image {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.ocr-upload-hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  text-align: center;
+  color: #999;
+}
+
+/* 辨識錯誤 */
+.ocr-error {
+  margin-top: 14px;
+  color: #c44;
+  font-size: 14px;
+}
+
+/* AI 辨識中 */
+.ocr-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 0;
+  color: #777;
+  font-size: 14px;
+}
+
+/* 下方按鈕 */
+.ocr-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.ocr-actions button {
+  padding: 13px 10px;
+  border: none;
+  border-radius: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ocr-cancel {
+  flex: 1;
+  background: #f2f2f2;
+  color: #666;
+}
+
+.ocr-confirm {
+  flex: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #d88c9a;
+  color: white;
+  font-weight: 600;
+}
+
+.ocr-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 手機版 */
+@media (max-width: 480px) {
+  .ocr-modal {
+    padding: 22px 18px;
+    border-radius: 20px;
+  }
+
+  .ocr-header h2 {
+    font-size: 20px;
+  }
+
+  .ocr-upload-box {
+    height: 135px;
+  }
+
+  .ocr-image-group {
+    gap: 10px;
+  }
+}
+
+/* =========================
+   色卡頁面：文字顏色修正
+========================= */
+
+/* 1. 色卡品牌名稱 */
+.palette-card .palette-card-brand {
+  color: #444;
+}
+
+/* 2. 未選取的產品類型按鈕 */
+.palette-compare-types button:not(.active) {
+  color: #444;
+}
+
+/* 3. 已選取的產品類型按鈕 */
+.palette-compare-types button.active {
+  color: #fff;
+}
+
+/* 4. AI 比對視窗右上角叉叉 */
+.palette-compare-close {
+  color: #555;
+}
+
+/* 5. 拍照剪裁後的取消按鈕 */
+.palette-compare-actions button:first-child {
+  color: #555;
+}
+
+/* 6. 拍照剪裁後的確認並辨識按鈕 */
+.palette-compare-actions button:last-child {
+  color: #fff;
+}
+
+/* =========================
+   AI 產品辨識 Loading
+========================= */
+
+.ocr-loading {
+  width: 100%;
+  padding: 20px 16px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.ocr-loading p {
+  font-size: 14px;
+  color: #666;
+  margin: 0 0 14px;
+}
+
+/* 進度條背景 */
+.ocr-loading-track {
+  width: 100%;
+  height: 6px;
+  background-color: #f5e5eb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* 移動的粉色長條 */
+.ocr-loading-bar {
+  width: 35%;
+  height: 100%;
+  background-color: #d989a4;
+  border-radius: 10px;
+  animation: ocrLoadingMove 1.5s ease-in-out infinite alternate;
+}
+
+/* 左右移動動畫 */
+@keyframes ocrLoadingMove {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(185.7%);
+  }
+}
+
+/* =========================
+   防止手機輸入時自動放大畫面
+========================= */
+
+input,
+textarea,
+select {
+  font-size: 16px !important;
+}
+
+/* =========================
+   刪除商品確認視窗
+========================= */
+
+.delete-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 9999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.delete-confirm-modal {
+  width: 100%;
+  max-width: 340px;
+  max-height: 85dvh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 22px;
+  padding: 26px 20px 22px;
+  text-align: center;
+  box-sizing: border-box;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+}
+
+.delete-confirm-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  background: #fcecf0;
+  color: #c66c82;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.delete-confirm-modal h3 {
+  font-size: 19px;
+  color: #333;
+  margin: 0 0 12px;
+}
+
+.delete-confirm-name {
+  font-size: 15px;
+  color: #555;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  margin: 0 0 8px;
+}
+
+.delete-confirm-hint {
+  font-size: 13px;
+  color: #999;
+  margin: 0 0 24px;
+}
+
+.delete-confirm-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.delete-confirm-actions button {
+  flex: 1;
+  border: none;
+  border-radius: 12px;
+  padding: 13px 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.delete-confirm-cancel {
+  background: #f3f3f3;
+  color: #666;
+}
+
+.delete-confirm-submit {
+  background: #d989a4;
+  color: #fff;
+}
+
+/* 編輯與刪除按鈕圖示 */
+.edit-product-btn,
+.delete-product-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.edit-product-btn svg,
+.delete-product-btn svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+/* =========================
+   即將過期：刪除按鈕圖示
+========================= */
+
+.expiry-delete-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c66c82;
+}
+
+.expiry-delete-btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* 刪除失敗提示 */
+.delete-confirm-error {
+  color: #c94c4c;
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+
+/* 刪除處理中 */
+.delete-confirm-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

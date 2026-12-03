@@ -15,6 +15,11 @@ function Shopping() {
   const [selectedItem, setSelectedItem] = useState(null);
   const [editMode, setEditMode] = useState(false);
 
+  // 刪除確認視窗
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletingItem, setDeletingItem] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
   const [form, setForm] = useState({
     item_name: "",
     brand: "",
@@ -150,30 +155,37 @@ function Shopping() {
   // =========================
 
   async function deleteItem() {
-    if (!selectedItem) return;
-
-    const confirmDelete = window.confirm(
-      `確定要刪除 ${selectedItem.brand || ""} ${selectedItem.item_name} 嗎？`
-    );
-
-    if (!confirmDelete) return;
+    if (!selectedItem || deletingItem) return;
 
     try {
-      await fetch(
+      setDeletingItem(true);
+      setDeleteError("");
+
+      const res = await fetch(
         `https://mybeautystudio-backend.onrender.com/api/shopping-list/${selectedItem.id}`,
         {
           method: "DELETE"
         }
       );
 
+      if (!res.ok) {
+        throw new Error("刪除失敗");
+      }
+
       const userId = localStorage.getItem("lineUserId");
 
+      setShowDeleteConfirm(false);
       setShowDetail(false);
       setSelectedItem(null);
 
       loadShoppingList(userId);
+
     } catch (err) {
       console.log("刪除購物清單失敗:", err);
+      setDeleteError("刪除失敗，請稍後再試");
+
+    } finally {
+      setDeletingItem(false);
     }
   }
 
@@ -423,26 +435,139 @@ function Shopping() {
 
             </div>
 
-            <div className="shopping-detail-actions">
+            <div className="detail-actions">
 
               <button
-                className="shopping-edit-btn"
+                type="button"
+                className="edit-product-btn"
                 onClick={openEdit}
               >
-                ✏️ 編輯
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m16 3 5 5L9 20l-6 1 1-6L16 3Z" />
+                  <path d="m13 6 5 5" />
+                </svg>
+                編輯
               </button>
 
               <button
-                className="shopping-delete-btn"
-                onClick={deleteItem}
+                type="button"
+                className="delete-product-btn"
+                onClick={() => {
+                  setDeleteError("");
+                  setShowDeleteConfirm(true);
+                }}
               >
-                🗑️ 刪除
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 6h18" />
+                  <path d="M8 6V4h8v2" />
+                  <path d="M19 6l-1 14H6L5 6" />
+                  <path d="M10 10v6" />
+                  <path d="M14 10v6" />
+                </svg>
+                刪除
               </button>
 
             </div>
 
           </div>
 
+        )}
+        {/* =========================
+            刪除確認視窗
+        ========================= */}
+
+        {showDeleteConfirm && selectedItem && (
+          <div
+            className="delete-confirm-overlay"
+            onClick={() => {
+              if (deletingItem) return;
+              setShowDeleteConfirm(false);
+            }}
+          >
+            <div
+              className="delete-confirm-modal"
+              onClick={(e) => e.stopPropagation()}
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="確認刪除商品"
+            >
+              <div className="delete-confirm-icon">
+                <svg
+                  width="28"
+                  height="28"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 6h18" />
+                  <path d="M8 6V4h8v2" />
+                  <path d="M19 6l-1 14H6L5 6" />
+                  <path d="M10 10v6" />
+                  <path d="M14 10v6" />
+                </svg>
+              </div>
+
+              <h3>確定要刪除商品嗎？</h3>
+
+              <p className="delete-confirm-name">
+                {selectedItem.brand} {selectedItem.item_name}
+              </p>
+
+              <p className="delete-confirm-hint">
+                刪除後將無法復原。
+              </p>
+
+              {deleteError && (
+                <p className="delete-confirm-error" role="alert">
+                  {deleteError}
+                </p>
+              )}
+
+              <div className="delete-confirm-actions">
+                <button
+                  type="button"
+                  className="delete-confirm-cancel"
+                  disabled={deletingItem}
+                  onClick={() => setShowDeleteConfirm(false)}
+                >
+                  取消
+                </button>
+
+                <button
+                  type="button"
+                  className="delete-confirm-submit"
+                  disabled={deletingItem}
+                  onClick={deleteItem}
+                >
+                  {deletingItem ? "刪除中..." : "確認刪除"}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* =========================
