@@ -289,45 +289,83 @@ def handle_message(event):
             reply_text = "目前還沒有產品資料喔！"
 
         else:
-            grouped_products = defaultdict(list)
+            grouped_products = {
+                "skincare": defaultdict(list),
+                "cosmetics": defaultdict(list),
+                "other": defaultdict(list)
+            }
 
-            # 依品牌分組
+            type_names = {
+                "skincare": "保養品",
+                "cosmetics": "化妝品",
+                "other": "其他商品"
+            }
+
+            # 先依商品類型分組，再依品牌分組
             for product in products[:10]:
-                brand = product.get("brand", "").strip() or "未分類品牌"
-                grouped_products[brand].append(product)
 
-            sections = []
+                product_type = normalize_product_type(
+                    product.get("product_type", "cosmetics")
+                )
+
+                if product_type not in grouped_products:
+                    product_type = "other"
+
+                brand = product.get("brand", "").strip() or "未分類品牌"
+
+                grouped_products[product_type][brand].append(product)
+
+            type_sections = []
             index = 1
 
-            for brand, brand_products in grouped_products.items():
-                brand_lines = [f"【{brand}】"]
+            # 依序顯示保養品、化妝品及其他商品
+            for product_type, brands in grouped_products.items():
 
-                for product in brand_products:
-                    name = product.get("product_name", "未命名產品")
-                    category = product.get("category", "")
-                    shade = product.get("shade", "")
+                if not brands:
+                    continue
 
-                    product_text = f"{index}. {name}"
+                sections = []
 
-                    if category:
-                        product_text += f"\n   類別：{category}"
+                for brand, brand_products in brands.items():
 
-                    if shade:
-                        product_text += f"\n   色號：{shade}"
+                    brand_lines = [f"【{brand}】"]
 
-                    brand_lines.append(product_text)
-                    index += 1
+                    for product in brand_products:
 
-                sections.append("\n".join(brand_lines))
+                        name = product.get("product_name", "未命名產品")
+                        category = product.get("category", "")
+                        shade = product.get("shade", "")
+
+                        product_text = f"{index}. {name}"
+
+                        if category:
+                            product_text += f"\n   類別：{category}"
+
+                        if shade:
+                            product_text += f"\n   色號：{shade}"
+
+                        brand_lines.append(product_text)
+                        index += 1
+
+                    sections.append("\n".join(brand_lines))
+
+                type_title = f"━━━━ {type_names[product_type]} ━━━━"
+
+                type_sections.append(
+                    type_title + "\n\n" + "\n\n".join(sections)
+                )
 
             reply_text = (
                 f"💄 我的庫存\n"
                 f"共 {len(products)} 筆\n\n"
-                + "\n\n".join(sections)
+                + "\n\n".join(type_sections)
             )
 
             if len(products) > 10:
-                reply_text += f"\n\n另有 {len(products) - 10} 筆產品，可至完整系統查看。"
+                reply_text += (
+                    f"\n\n另有 {len(products) - 10} 筆產品，"
+                    "可至完整系統查看。"
+                )
                 
 
     # =========================
@@ -446,18 +484,18 @@ def handle_message(event):
         else:
             lines = []
 
-            for product in products:
+            for index, product in enumerate(products, start=1):
                 brand = product.get("brand", "")
                 name = product.get("product_name", "")
                 expire_date = product.get("expire_date", "")
 
                 lines.append(
-                    f"{brand} {name}｜期限：{expire_date}".strip()
+                    f"{index}. {brand} {name}｜期限：{expire_date}".strip()
                 )
 
             reply_text = (
                 "⚠️ 30 天內即將過期\n\n"
-                + "\n".join(lines)
+                + "\n\n".join(lines)
             )
 
     # =========================
@@ -477,13 +515,13 @@ def handle_message(event):
         else:
             lines = []
 
-            for item in items[:10]:
+            for index, item in enumerate(items[:10], start=1):
                 brand = item.get("brand", "")
                 name = item.get("item_name", "未命名商品")
                 category = item.get("category", "")
                 note = item.get("note", "")
 
-                item_text = f"{brand} {name}".strip()
+                item_text = f"{index}. {brand} {name}".strip()
 
                 if category:
                     item_text += f"｜{category}"
@@ -495,7 +533,7 @@ def handle_message(event):
 
             reply_text = (
                 "🛒 我的購物清單\n\n"
-                + "\n".join(lines)
+                + "\n\n".join(lines)
             )
 
             if len(items) > 10:
