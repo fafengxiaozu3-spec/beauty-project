@@ -318,12 +318,12 @@ def handle_message(event):
                     brand_lines.append(product_text)
                     index += 1
 
-                sections.append("\n\n".join(brand_lines))
+                sections.append("\n".join(brand_lines))
 
             reply_text = (
                 f"💄 我的庫存\n"
                 f"共 {len(products)} 筆\n\n"
-                + "\n\n\n".join(sections)
+                + "\n\n".join(sections)
             )
 
             if len(products) > 10:
@@ -412,12 +412,12 @@ def handle_message(event):
                         brand_lines.append(product_text)
                         index += 1
 
-                    sections.append("\n\n".join(brand_lines))
+                    sections.append("\n".join(brand_lines))
 
                 reply_text = (
                     f"🔍「{keyword}」搜尋結果\n"
                     f"共找到 {len(products)} 筆\n\n"
-                    + "\n\n\n".join(sections)
+                    + "\n\n".join(sections)
                 )
 
                 if len(products) > 10:
