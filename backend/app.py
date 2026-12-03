@@ -25,7 +25,10 @@ from linebot.v3.messaging import (
     ApiClient,
     MessagingApi,
     ReplyMessageRequest,
-    TextMessage
+    TextMessage,
+    QuickReply,
+    QuickReplyItem,
+    MessageAction
 )
 from linebot.v3.webhooks import (
     MessageEvent,
@@ -236,6 +239,77 @@ def get_user_id_from_request():
 
     return user_id or DEFAULT_USER_ID
 
+def format_product_list(products):
+
+    grouped_products = {
+        "skincare": defaultdict(list),
+        "cosmetics": defaultdict(list),
+        "other": defaultdict(list)
+    }
+
+    type_names = {
+        "skincare": "保養品",
+        "cosmetics": "化妝品",
+        "other": "其他商品"
+    }
+
+    # 依商品類型及品牌分組
+    for product in products[:10]:
+
+        product_type = normalize_product_type(
+            product.get("product_type", "cosmetics")
+        )
+
+        if product_type not in grouped_products:
+            product_type = "other"
+
+        brand = (
+            product.get("brand") or ""
+        ).strip() or "未分類品牌"
+
+        grouped_products[product_type][brand].append(product)
+
+    type_sections = []
+    index = 1
+
+    # 整理各類型商品的顯示格式
+    for product_type, brands in grouped_products.items():
+
+        if not brands:
+            continue
+
+        sections = []
+
+        for brand, brand_products in brands.items():
+
+            brand_lines = [f"【{brand}】"]
+
+            for product in brand_products:
+
+                name = product.get("product_name", "未命名產品")
+                category = product.get("category", "")
+                shade = product.get("shade", "")
+
+                product_text = f"{index}. {name}"
+
+                if category:
+                    product_text += f"\n   類別：{category}"
+
+                if shade:
+                    product_text += f"\n   色號：{shade}"
+
+                brand_lines.append(product_text)
+                index += 1
+
+            sections.append("\n".join(brand_lines))
+
+        type_title = f"━━━━ {type_names[product_type]} ━━━━"
+
+        type_sections.append(
+            type_title + "\n\n" + "\n\n".join(sections)
+        )
+
+    return "\n\n".join(type_sections)
 
 # =========================
 # LINE Bot 設定
@@ -267,6 +341,7 @@ def callback():
 @handler.add(MessageEvent, message=TextMessageContent)
 def handle_message(event):
     user_text = event.message.text.strip()
+    quick_reply = None
 
     # 取得傳訊息者的 LINE User ID
     line_user_id = getattr(event.source, "user_id", DEFAULT_USER_ID)
@@ -289,76 +364,10 @@ def handle_message(event):
             reply_text = "目前還沒有產品資料喔！"
 
         else:
-            grouped_products = {
-                "skincare": defaultdict(list),
-                "cosmetics": defaultdict(list),
-                "other": defaultdict(list)
-            }
-
-            type_names = {
-                "skincare": "保養品",
-                "cosmetics": "化妝品",
-                "other": "其他商品"
-            }
-
-            # 先依商品類型分組，再依品牌分組
-            for product in products[:10]:
-
-                product_type = normalize_product_type(
-                    product.get("product_type", "cosmetics")
-                )
-
-                if product_type not in grouped_products:
-                    product_type = "other"
-
-                brand = product.get("brand", "").strip() or "未分類品牌"
-
-                grouped_products[product_type][brand].append(product)
-
-            type_sections = []
-            index = 1
-
-            # 依序顯示保養品、化妝品及其他商品
-            for product_type, brands in grouped_products.items():
-
-                if not brands:
-                    continue
-
-                sections = []
-
-                for brand, brand_products in brands.items():
-
-                    brand_lines = [f"【{brand}】"]
-
-                    for product in brand_products:
-
-                        name = product.get("product_name", "未命名產品")
-                        category = product.get("category", "")
-                        shade = product.get("shade", "")
-
-                        product_text = f"{index}. {name}"
-
-                        if category:
-                            product_text += f"\n   類別：{category}"
-
-                        if shade:
-                            product_text += f"\n   色號：{shade}"
-
-                        brand_lines.append(product_text)
-                        index += 1
-
-                    sections.append("\n".join(brand_lines))
-
-                type_title = f"━━━━ {type_names[product_type]} ━━━━"
-
-                type_sections.append(
-                    type_title + "\n\n" + "\n\n".join(sections)
-                )
-
             reply_text = (
                 f"💄 我的庫存\n"
                 f"共 {len(products)} 筆\n\n"
-                + "\n\n".join(type_sections)
+                + format_product_list(products)
             )
 
             if len(products) > 10:
@@ -366,8 +375,7 @@ def handle_message(event):
                     f"\n\n另有 {len(products) - 10} 筆產品，"
                     "可至完整系統查看。"
                 )
-                
-
+    
     # =========================
     # 2. 通用產品搜尋
     # 格式：查 + 關鍵字
@@ -420,42 +428,10 @@ def handle_message(event):
                 reply_text = f"🔍 找不到與「{keyword}」相關的庫存。"
 
             else:
-                grouped_products = defaultdict(list)
-
-                # 先依品牌分組
-                for product in products[:10]:
-                    brand = product.get("brand", "").strip() or "未分類品牌"
-                    grouped_products[brand].append(product)
-
-                sections = []
-                index = 1
-
-                # 每個品牌各自整理
-                for brand, brand_products in grouped_products.items():
-                    brand_lines = [f"【{brand}】"]
-
-                    for product in brand_products:
-                        name = product.get("product_name", "未命名產品")
-                        category = product.get("category", "")
-                        shade = product.get("shade", "")
-
-                        product_text = f"{index}. {name}"
-
-                        if category:
-                            product_text += f"\n   類別：{category}"
-
-                        if shade:
-                            product_text += f"\n   色號：{shade}"
-
-                        brand_lines.append(product_text)
-                        index += 1
-
-                    sections.append("\n".join(brand_lines))
-
                 reply_text = (
                     f"🔍「{keyword}」搜尋結果\n"
                     f"共找到 {len(products)} 筆\n\n"
-                    + "\n\n".join(sections)
+                    + format_product_list(products)
                 )
 
                 if len(products) > 10:
@@ -540,6 +516,126 @@ def handle_message(event):
                 reply_text += f"\n\n另有 {len(items) - 10} 筆，可至完整系統查看。"
 
     # =========================
+    # 使用教學選單
+    # =========================
+    elif user_text in ["使用教學", "返回教學選單"]:
+
+        reply_text = (
+            "📖 GlowKeeper 使用教學\n\n"
+            "歡迎使用 GlowKeeper！\n"
+            "你想了解哪一部分的功能呢？\n\n"
+            "🏠 系統使用教學\n"
+            "了解美妝管理系統的操作方式。\n\n"
+            "🔍 快速搜尋教學\n"
+            "了解如何透過 LINE 快速查詢商品。\n\n"
+            "請點選下方按鈕 👇"
+        )
+
+        quick_reply = QuickReply(
+            items=[
+                QuickReplyItem(
+                    action=MessageAction(
+                        label="🏠 系統使用教學",
+                        text="系統使用教學"
+                    )
+                ),
+                QuickReplyItem(
+                    action=MessageAction(
+                        label="🔍 快速搜尋教學",
+                        text="快速搜尋教學"
+                    )
+                )
+            ]
+        )
+
+    # =========================
+    # 系統使用教學
+    # =========================
+    elif user_text == "系統使用教學":
+
+        reply_text = (
+            "🏠 GlowKeeper 系統使用教學\n\n"
+            "❶ 進入系統\n"
+            "點擊下方選單的「美妝管理」，"
+            "即可進入你的個人數位化妝台。\n\n"
+            "❷ 商品管理\n"
+            "選擇化妝品或保養品，手動輸入商品資訊，"
+            "或透過拍照辨識輔助建檔。\n\n"
+            "❸ 效期管理\n"
+            "輸入商品製造日期與保存期限，"
+            "或直接設定有效期限，掌握商品效期。\n\n"
+            "❹ 個人色卡\n"
+            "上傳彩妝試色照片，自動擷取代表色，"
+            "並與現有商品進行相似色比對，避免重複購買。\n\n"
+            "❺ 購物清單\n"
+            "記錄預計購買的商品，購物時隨時查看。\n\n"
+            "💡 不想開啟網站？\n"
+            "也可以直接透過 LINE 快速查詢庫存、"
+            "購物清單及即將過期的商品！"
+        )
+
+        quick_reply = QuickReply(
+            items=[
+                QuickReplyItem(
+                    action=MessageAction(
+                        label="↩️ 返回教學選單",
+                        text="返回教學選單"
+                    )
+                ),
+                QuickReplyItem(
+                    action=MessageAction(
+                        label="🔍 快速搜尋教學",
+                        text="快速搜尋教學"
+                    )
+                )
+            ]
+        )
+
+    # =========================
+    # 快速搜尋教學
+    # =========================
+    elif user_text == "快速搜尋教學":
+
+        reply_text = (
+            "🔍 GlowKeeper 快速搜尋教學\n\n"
+            "不必開啟網站，直接在聊天室輸入關鍵字，"
+            "即可查詢你的個人庫存！\n\n"
+            "【查詢格式】\n"
+            "查 + 關鍵字\n\n"
+            "【查詢範例】\n"
+            "・查MAYBELLINE（品牌）\n"
+            "・查粉底液（品名）\n"
+            "・查唇彩（類別）\n"
+            "・查265（色號）\n"
+            "・查M（部分關鍵字）\n\n"
+            "搜尋結果將依保養品、化妝品及品牌分類呈現。\n\n"
+            "【其他快速指令】\n"
+            "・我的庫存\n"
+            "・即將過期\n"
+            "・我的購物清單\n\n"
+            "💡 小提醒\n"
+            "不必輸入完整商品名稱，英文也不區分大小寫，"
+            "讓你在購物時快速確認是否已有相同商品！"
+        )
+
+        quick_reply = QuickReply(
+            items=[
+                QuickReplyItem(
+                    action=MessageAction(
+                        label="↩️ 返回教學選單",
+                        text="返回教學選單"
+                    )
+                ),
+                QuickReplyItem(
+                    action=MessageAction(
+                        label="🏠 系統使用教學",
+                        text="系統使用教學"
+                    )
+                )
+            ]
+        )
+
+    # =========================
     # 5. 其他訊息：使用說明
     # =========================
     else:
@@ -562,7 +658,10 @@ def handle_message(event):
             ReplyMessageRequest(
                 reply_token=event.reply_token,
                 messages=[
-                    TextMessage(text=reply_text)
+                    TextMessage(
+                        text=reply_text,
+                        quick_reply=quick_reply
+                    )
                 ]
             )
         )
