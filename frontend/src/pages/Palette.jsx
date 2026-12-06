@@ -779,31 +779,38 @@ function Palette() {
                   避免背景影響結果。
                 </p>
 
-                <div className="palette-compare-crop-container">
+                <div className="crop-container">
                   <Cropper
                     image={compareImage}
                     crop={compareCrop}
                     zoom={compareZoom}
                     aspect={1}
+                    cropShape="rect"
+                    showGrid={true}
                     onCropChange={setCompareCrop}
                     onZoomChange={setCompareZoom}
-                    onCropComplete={(_, pixels) =>
-                      setComparePixels(pixels)
-                    }
+                    onCropComplete={(_, pixels) => {
+                      setComparePixels(pixels);
+                    }}
                   />
                 </div>
 
-                <input
-                  type="range"
-                  min={1}
-                  max={3}
-                  step={0.01}
-                  value={compareZoom}
-                  onChange={(e) =>
-                    setCompareZoom(Number(e.target.value))
-                  }
-                  className="palette-compare-zoom"
-                />
+                <div className="crop-zoom">
+                  <span>－</span>
+
+                  <input
+                    type="range"
+                    min={1}
+                    max={3}
+                    step={0.01}
+                    value={compareZoom}
+                    onChange={(e) =>
+                      setCompareZoom(Number(e.target.value))
+                    }
+                  />
+
+                  <span>＋</span>
+                </div>
 
                 <div className="palette-compare-actions">
                   <button
