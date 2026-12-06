@@ -299,11 +299,20 @@ function Home() {
                       key={`${product.id ?? product._id ?? product.product_name}-${index}`}
                     >
                       <div className="home-detail-item-icon">
-                        {product.product_type === "cosmetics"
-                          ? "💄"
-                          : product.product_type === "skincare"
-                          ? "🧴"
-                          : "🌸"}
+                        {product.image_url ? (
+                          <img
+                            src={product.image_url}
+                            alt={product.product_name}
+                          />
+                        ) : (
+                          <span>
+                            {product.product_type === "cosmetics"
+                              ? "💄"
+                              : product.product_type === "skincare"
+                              ? "🧴"
+                              : "🌸"}
+                          </span>
+                        )}
                       </div>
 
                       <div className="home-detail-item-info">
